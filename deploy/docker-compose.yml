@@ -1,0 +1,64 @@
+# Multi-service deployment blueprint for OmniDocs Pipeline
+# NOTE: Requires Docker Engine + Docker Compose v2.
+# Single-host runs do NOT need this file — use `python -m omnidocs.cli demo` directly.
+
+services:
+  redis:
+    image: redis:7-alpine
+    container_name: omnidocs-redis
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  ocr-worker:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    container_name: omnidocs-ocr-worker
+    command: ["celery", "-A", "deploy.celery_worker:celery_app", "worker", "--loglevel=info", "--concurrency=2"]
+    environment:
+      CELERY_BROKER_URL: redis://redis:6379/0
+      CELERY_RESULT_BACKEND: redis://redis:6379/1
+      OMNIDOCS_OCR_BACKEND: ${OMNIDOCS_OCR_BACKEND:-tesseract}
+      MINICPMV_ENDPOINT: ${MINICPMV_ENDPOINT:-}
+      MINICPMV_MODEL: ${MINICPMV_MODEL:-openbmb/MiniCPM-V-2_6}
+      LLM_BASE_URL: ${LLM_BASE_URL:-}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_MODEL: ${LLM_MODEL:-}
+    volumes:
+      - omnidocs_data:/data
+    depends_on:
+      redis:
+        condition: service_healthy
+
+  neo4j:
+    image: neo4j:5-community
+    container_name: omnidocs-neo4j
+    ports:
+      - "7474:7474"
+      - "7687:7687"
+    environment:
+      # Override NEO4J_AUTH via .env in any shared environment.
+      NEO4J_AUTH: ${NEO4J_AUTH:-neo4j/omnidocs_local_dev}
+      NEO4J_server_memory_heap_initial__size: 512m
+      NEO4J_server_memory_heap_max__size: 1G
+    volumes:
+      - neo4j_data:/data
+      - omnidocs_data:/var/lib/neo4j/import:ro
+    healthcheck:
+      test: ["CMD-SHELL", "cypher-shell -u neo4j -p \"$${NEO4J_AUTH#*/}\" 'RETURN 1;' || exit 1"]
+      interval: 15s
+      timeout: 10s
+      retries: 6
+
+volumes:
+  redis_data:
+  neo4j_data:
+  omnidocs_data:

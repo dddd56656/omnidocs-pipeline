@@ -1,0 +1,29 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "omnidocs-pipeline"
+version = "0.1.0"
+description = "Document structuring (PDF -> Markdown), ultra-long-text diff cleaning, and knowledge-graph triple extraction pipeline."
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.10"
+authors = [{ name = "苏炜炜", email = "sww1248002362@163.com" }]
+keywords = ["pdf", "markdown", "ocr", "diff", "knowledge-graph", "neo4j", "cypher"]
+dependencies = []
+
+[project.optional-dependencies]
+pdf = ["pypdf>=4.0"]
+image = ["Pillow>=10.0"]
+ocr = ["paddleocr>=2.7", "paddlepaddle>=2.5"]
+worker = ["celery>=5.3", "redis>=5.0"]
+neo4j = ["neo4j>=5.14"]
+dev = ["pytest>=7.4", "pypdf>=4.0"]
+
+[project.scripts]
+omnidocs = "omnidocs.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["omnidocs*"]
